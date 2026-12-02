@@ -49,3 +49,8 @@ This app deploys cleanly alongside `ShipGuard AI` and `BatchShield QA` on the **
    forge install --site <your-90day-site>.atlassian.net --product jira --environment development
    ```
 5. Open any Jira issue in your project to launch **DealDesk Approval & Margin Gate**, open Project Pages for **Quarter-End Revenue Pipeline & Desk Radar**, or chat with **DealDesk Commercial Co-Pilot** in Rovo.
+
+## Links
+- **GitHub Repository:** https://github.com/cocvn157/dealdesk-codegeist-2026
+- **Live Standalone App (GitHub Pages):** https://cocvn157.github.io/dealdesk-codegeist-2026/
+- **HD Demo Video (Direct CDN):** https://cdn.jsdelivr.net/gh/cocvn157/dealdesk-codegeist-2026@b44311f5377a05d73b64eb52a3092e9b96aadb00/dealdesk-context-demo.mp4

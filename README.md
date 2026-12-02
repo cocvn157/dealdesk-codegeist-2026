@@ -52,3 +52,8 @@ forge register --name "DealDesk Context"
 forge deploy -e development
 forge install --upgrade --site <your-site>.atlassian.net --product jira --environment development
 ```
+
+## Live Links
+- **GitHub Repository:** https://github.com/cocvn157/dealdesk-codegeist-2026
+- **Live Standalone App (GitHub Pages):** https://cocvn157.github.io/dealdesk-codegeist-2026/
+- **HD Demo Video (Direct CDN):** https://cdn.jsdelivr.net/gh/cocvn157/dealdesk-codegeist-2026@b44311f5377a05d73b64eb52a3092e9b96aadb00/dealdesk-context-demo.mp4
