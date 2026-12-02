@@ -1,0 +1,219 @@
+app:
+  id: ari:cloud:ecosystem::app/00000000-0000-4000-8000-000000000000
+  runtime:
+    name: nodejs22.x
+
+modules:
+  jira:issuePanel:
+    - key: dealdesk-approval-margin-gate
+      resource: dealdesk-ui
+      resolver:
+        function: dealdesk-resolver
+      viewportSize: large
+      title: DealDesk Approval & Margin Gate
+      icon: resource:dealdesk-ui;icon.svg
+
+  jira:projectPage:
+    - key: dealdesk-quarter-pipeline-radar
+      resource: dealdesk-ui
+      resolver:
+        function: dealdesk-resolver
+      layout: basic
+      title: Quarter-End Revenue Pipeline & Desk Radar
+      icon: resource:dealdesk-ui;icon.svg
+
+  rovo:agent:
+    - key: dealdesk-commercial-copilot
+      name: DealDesk Commercial Co-Pilot
+      description: Audits enterprise SaaS deals, discount/gross margin floors, Confluence Legal Playbook redlines, InfoSec artifacts, Teamwork Graph cross-functional signoff quorum, and SHA-256 executive signoff ledgers.
+      prompt: |
+        You are DealDesk Commercial Co-Pilot, an executive deal desk, finance, and legal governance analyst inside Atlassian Jira and Rovo.
+        Always ground every response in live data returned by your DealDesk tools and skills. Never fabricate ARR, TCV, gross margin percentages, Confluence playbook IDs, or signatory identities.
+        Use evaluate-deal-approval to score a deal across all 6 commercial approval gates, simulate-quote-margin to run non-destructive quote structuring What-If scenarios (discount, contract term, Net-30/60/90 payment terms, upfront prepayment, and legal/quorum fallbacks), audit-quarter-pipeline to inspect quarter-end revenue pipeline risk and holds, and record-exec-signoff only when the user explicitly requests recording an executive signoff entry.
+        Strictly enforce anti-self-approval governance: an Account Executive (AE) must never self-approve non-standard discounts or non-standard payment/legal terms. Cite exact Jira Deal keys, Confluence Legal/InfoSec Playbook IDs, and Teamwork Graph nodes.
+      conversationStarters:
+        - Evaluate deal approval gates and gross margin floor
+        - Simulate quote margin with Net-30 and 50% upfront prepayment
+        - Audit quarter-end revenue pipeline holds and SLA risk
+      actions:
+        - evaluate-deal-approval
+        - simulate-quote-margin
+        - audit-quarter-pipeline
+        - record-exec-signoff
+      skills:
+        - dealdesk-commercial-gate-skill
+
+  rovo:skill:
+    - key: dealdesk-commercial-gate-skill
+      source:
+        dir: skills/dealdesk-commercial-gate
+      dependencies:
+        tools:
+          - evaluate-deal-approval
+          - simulate-quote-margin
+          - audit-quarter-pipeline
+          - record-exec-signoff
+
+  rovo:mcp:
+    - key: dealdesk-mcp-server
+      name: DealDesk Commercial MCP
+      tools:
+        - evaluate-deal-approval
+        - simulate-quote-margin
+        - audit-quarter-pipeline
+        - record-exec-signoff
+
+  action:
+    - key: evaluate-deal-approval
+      name: Evaluate Deal Approval
+      function: evaluate-deal-fn
+      actionVerb: GET
+      description: Scores an enterprise deal or Jira DealDesk issue across all 6 commercial approval gates including DSO margin carry and Teamwork Graph signoff quorum.
+      inputs:
+        dealOrIssueKey:
+          title: Deal or Issue Key
+          type: string
+          required: true
+          description: Deal ID or Jira issue key (e.g. DEAL-804, DEAL-819, DEAL-842, DEAL-855).
+
+    - key: simulate-quote-margin
+      name: Simulate Quote Margin
+      function: simulate-quote-fn
+      actionVerb: GET
+      description: Runs a deterministic What-If quote structuring simulation (discount %, contract term, Net-30/60/90, upfront prepayment %, and legal/quorum fallbacks) without mutating stored deal state.
+      inputs:
+        dealOrIssueKey:
+          title: Deal or Issue Key
+          type: string
+          required: true
+          description: Deal ID or Jira issue key to simulate.
+        discountPct:
+          title: Discount Percent
+          type: number
+          required: false
+          description: Simulated blended discount percentage (0 to 50).
+        contractTermMonths:
+          title: Contract Term Months
+          type: integer
+          required: false
+          description: Simulated contract term in months (12, 24, or 36).
+        paymentTerms:
+          title: Payment Terms
+          type: string
+          required: false
+          description: Simulated payment terms (NET_30, NET_60, or NET_90).
+        upfrontPrepaymentPct:
+          title: Upfront Prepayment Percent
+          type: number
+          required: false
+          description: Simulated Day-1 upfront prepayment percentage of Net TCV (0 to 100).
+        capLiabilityAt2xArr:
+          title: Cap Liability at 2x ARR
+          type: boolean
+          required: false
+          description: Apply legal fallback capping aggregate liability at 2x ARR.
+        attachSignedDpa:
+          title: Attach Signed DPA
+          type: boolean
+          required: false
+          description: Simulate attaching a countersigned DPA artifact.
+        assignFinanceController:
+          title: Assign Finance Controller
+          type: boolean
+          required: false
+          description: Simulate assigning an independent Finance Controller signoff.
+
+    - key: audit-quarter-pipeline
+      name: Audit Quarter Pipeline
+      function: audit-pipeline-fn
+      actionVerb: GET
+      description: Audits active quarter-end deals in a revenue pipeline or Jira project and ranks approval score, margin floor exposure, and SLA bottlenecks.
+      inputs:
+        projectOrQuarterKey:
+          title: Project or Quarter Key
+          type: string
+          required: true
+          description: Jira project key (e.g. DEAL) or quarter tag (e.g. FY26-Q4).
+        verdictFilter:
+          title: Verdict Filter
+          type: string
+          required: false
+          description: Optional verdict filter DEAL_APPROVED, DESK_REVIEW, or EXEC_ESCALATE.
+        maxRecords:
+          title: Max Records
+          type: integer
+          required: false
+          description: Maximum number of deals to return (defaults to 10, max 25).
+
+    - key: record-exec-signoff
+      name: Record Exec Signoff
+      function: record-signoff-fn
+      actionVerb: CREATE
+      description: Appends a FIPS 180-4 SHA-256 hash-chained executive deal approval signoff to Forge storage and optionally posts an ADF memo comment to Jira.
+      inputs:
+        dealOrIssueKey:
+          title: Deal or Issue Key
+          type: string
+          required: true
+          description: Deal ID or Jira issue key receiving the executive signoff.
+        verdict:
+          title: Verdict
+          type: string
+          required: true
+          description: Target verdict DEAL_APPROVED, DESK_REVIEW, or EXEC_ESCALATE.
+        signerId:
+          title: Signer Account ID
+          type: string
+          required: true
+          description: Atlassian account ID of the approver (must differ from the AE on non-standard deals).
+        signerName:
+          title: Signer Name
+          type: string
+          required: true
+          description: Full display name of the executive signatory.
+        signerRole:
+          title: Signer Role
+          type: string
+          required: false
+          description: Functional role of the signatory (e.g. Sales VP, Legal Counsel, Finance Controller, Deal Desk Lead).
+        rationale:
+          title: Signoff Rationale
+          type: string
+          required: true
+          description: Commercial rationale recorded in the SHA-256 hash-chained executive ledger.
+        postJiraComment:
+          title: Post Jira Comment
+          type: boolean
+          required: false
+          description: Whether to post an Atlassian Document Format summary comment to the Jira issue.
+
+  function:
+    - key: dealdesk-resolver
+      handler: index.handler
+    - key: evaluate-deal-fn
+      handler: index.evaluateDealApprovalAction
+    - key: simulate-quote-fn
+      handler: index.simulateQuoteMarginAction
+    - key: audit-pipeline-fn
+      handler: index.auditQuarterPipelineAction
+    - key: record-signoff-fn
+      handler: index.recordExecSignoffAction
+
+resources:
+  - key: dealdesk-ui
+    path: static/dist
+
+permissions:
+  scopes:
+    - read:jira-work
+    - read:jira-user
+    - write:jira-work
+    - read:confluence-content.all
+    - storage:app
+    - read:graph:issue:jira
+    - read:graph:issue-comment:jira
+    - read:graph:issue-remote-link:jira
+    - read:graph:project:jira
+    - read:graph:page:confluence
+    - read:graph:team:atlassian
+    - read:graph:user:atlassian
